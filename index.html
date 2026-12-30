@@ -1,0 +1,771 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>團隊任務看板</title>
+<style>
+  :root{
+    --bg:#f7f7f5; --surface:#ffffff; --surface-2:#f1f1ef; --border:#e3e2e0;
+    --text:#37352f; --text-2:#787774; --text-3:#9b9a97;
+    --accent:#2383e2; --accent-hover:#1a6fc4; --accent-soft:#e8f2fc;
+    --red:#e03e3e; --red-soft:#fdebec; --amber:#cb912f; --amber-soft:#fbf3db;
+    --green:#0f7b6c; --green-soft:#ddedea; --purple:#6940a5; --purple-soft:#eae4f2;
+    --gray-soft:#e9e9e8; --shadow:0 1px 2px rgba(15,15,15,.06),0 1px 3px rgba(15,15,15,.08);
+    --shadow-hover:0 4px 12px rgba(15,15,15,.10);
+    --radius:8px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#191919; --surface:#252525; --surface-2:#2c2c2c; --border:#3a3a3a;
+      --text:#e6e6e4; --text-2:#a8a7a3; --text-3:#7d7c78;
+      --accent:#529cca; --accent-hover:#6aaddb; --accent-soft:#1d2f3f;
+      --red:#ff7369; --red-soft:#3d2220; --amber:#e0b34e; --amber-soft:#3a2f14;
+      --green:#4dab9a; --green-soft:#1c2f2b; --purple:#b39ddb; --purple-soft:#2c2440;
+      --gray-soft:#333331; --shadow:0 1px 2px rgba(0,0,0,.3); --shadow-hover:0 4px 12px rgba(0,0,0,.4);
+    }
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif;
+    font-size:15px; line-height:1.5;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+  }
+  button,input,select,textarea{font:inherit;color:inherit}
+  button{cursor:pointer}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+  .wrap{max-width:1400px;margin:0 auto;padding:28px 24px 48px}
+  header.top{display:flex;flex-wrap:wrap;align-items:flex-end;gap:16px 20px;margin-bottom:6px}
+  h1{font-size:30px;font-weight:700;letter-spacing:-.01em;margin:0;display:flex;align-items:center;gap:10px}
+  h1 .board-icon{font-size:26px;line-height:1}
+  .subtitle{color:var(--text-2);font-size:14px;margin:4px 0 0}
+  .top-actions{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+
+  .btn{
+    min-height:36px;padding:7px 14px;border-radius:6px;border:1px solid var(--border);
+    background:var(--surface);color:var(--text);font-size:14px;font-weight:500;
+    display:inline-flex;align-items:center;gap:6px;transition:background .12s,border-color .12s;
+  }
+  .btn:hover{background:var(--surface-2)}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .btn.primary:hover{background:var(--accent-hover)}
+  .btn:disabled{opacity:.55;cursor:default}
+  .btn .spin{display:inline-block;width:13px;height:13px;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;animation:rot .7s linear infinite}
+  @keyframes rot{to{transform:rotate(360deg)}}
+  @media (prefers-reduced-motion:reduce){.btn .spin{animation-duration:1.6s}}
+
+  .toolbar{
+    display:flex;flex-wrap:wrap;gap:10px;align-items:center;
+    padding:14px 0 16px;border-bottom:1px solid var(--border);margin-bottom:18px;
+  }
+  .search{position:relative;flex:1 1 220px;max-width:360px}
+  .search svg{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--text-3);pointer-events:none}
+  .search input{
+    width:100%;min-height:38px;padding:8px 12px 8px 34px;border:1px solid var(--border);
+    border-radius:6px;background:var(--surface);
+  }
+  .search input::placeholder{color:var(--text-3)}
+  .toolbar select{
+    min-height:38px;padding:8px 30px 8px 12px;border:1px solid var(--border);border-radius:6px;
+    background:var(--surface);appearance:none;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%239b9a97' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");
+    background-repeat:no-repeat;background-position:right 11px center;
+  }
+  .stats{display:flex;gap:14px;flex-wrap:wrap;margin-left:auto;color:var(--text-2);font-size:13px}
+  .stats b{color:var(--text);font-weight:600}
+  .stats .overdue-stat b{color:var(--red)}
+  .sync-line{width:100%;font-size:12.5px;color:var(--text-3);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .dot-live{width:7px;height:7px;border-radius:50%;background:var(--green);display:inline-block}
+  .dot-live.err{background:var(--red)}
+
+  .banner{
+    display:none;border-radius:var(--radius);padding:12px 16px;margin-bottom:16px;font-size:14px;
+    border:1px solid var(--border);background:var(--red-soft);color:var(--text);
+    align-items:center;gap:12px;flex-wrap:wrap;
+  }
+  .banner.show{display:flex}
+  .banner .btn{margin-left:auto}
+
+  .board{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;align-items:start}
+  .column{
+    background:var(--surface-2);border:1px solid transparent;border-radius:10px;
+    padding:12px 10px 10px;min-height:180px;transition:border-color .12s,background .12s;
+  }
+  .column.drag-over{border-color:var(--accent);background:var(--accent-soft)}
+  .col-head{display:flex;align-items:center;gap:8px;padding:2px 6px 12px}
+  .col-dot{width:9px;height:9px;border-radius:50%;flex:none}
+  .col-title{font-weight:600;font-size:14.5px}
+  .col-count{
+    font-size:12.5px;color:var(--text-2);background:var(--surface);
+    border:1px solid var(--border);border-radius:99px;padding:0 8px;line-height:20px;
+  }
+  .col-add{
+    margin-left:auto;width:32px;height:32px;border:none;border-radius:6px;background:transparent;
+    color:var(--text-2);font-size:19px;line-height:1;display:grid;place-items:center;
+  }
+  .col-add:hover{background:var(--surface);color:var(--text)}
+  .cards{display:flex;flex-direction:column;gap:10px;min-height:40px}
+  .col-empty{color:var(--text-3);font-size:13px;text-align:center;padding:18px 8px;border:1.5px dashed var(--border);border-radius:var(--radius)}
+
+  .card{
+    background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+    box-shadow:var(--shadow);padding:12px 14px;cursor:grab;
+    transition:box-shadow .12s,opacity .12s;
+  }
+  .card:hover{box-shadow:var(--shadow-hover)}
+  .card:active{cursor:grabbing}
+  .card.dragging{opacity:.45}
+  .card.busy{opacity:.6;pointer-events:none}
+  .card-title{font-weight:600;font-size:15px;overflow-wrap:anywhere}
+  .card-desc{color:var(--text-2);font-size:13.5px;margin-top:5px;overflow-wrap:anywhere;white-space:pre-wrap;
+    display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  .tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;align-items:center}
+  .tag{font-size:12px;font-weight:500;border-radius:4px;padding:1px 8px;line-height:20px;white-space:nowrap}
+  .tag.p-high{background:var(--red-soft);color:var(--red)}
+  .tag.p-mid{background:var(--amber-soft);color:var(--amber)}
+  .tag.p-low{background:var(--gray-soft);color:var(--text-2)}
+  .tag.due{background:var(--surface-2);color:var(--text-2);border:1px solid var(--border)}
+  .tag.due.overdue{background:var(--red-soft);color:var(--red);border-color:transparent;font-weight:600}
+  .tag.due.today{background:var(--amber-soft);color:var(--amber);border-color:transparent;font-weight:600}
+  .owner{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--text-2)}
+  .avatar{
+    width:20px;height:20px;border-radius:50%;display:grid;place-items:center;flex:none;
+    font-size:11px;font-weight:600;color:#fff;
+  }
+  .card-foot{display:flex;align-items:center;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid var(--border)}
+  .status-select{
+    flex:1;min-width:0;min-height:34px;padding:5px 26px 5px 10px;font-size:13px;
+    border:1px solid var(--border);border-radius:6px;background:var(--surface);appearance:none;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%239b9a97' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");
+    background-repeat:no-repeat;background-position:right 9px center;
+  }
+  .edit-btn{
+    min-height:34px;padding:5px 12px;font-size:13px;border:1px solid var(--border);
+    border-radius:6px;background:var(--surface);color:var(--text-2);font-weight:500;
+  }
+  .edit-btn:hover{background:var(--surface-2);color:var(--text)}
+
+  .loading-board{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+  .skel-col{background:var(--surface-2);border-radius:10px;padding:14px 12px;min-height:220px}
+  .skel{height:14px;border-radius:5px;background:var(--border);opacity:.6;margin-bottom:12px;animation:pulse 1.2s ease-in-out infinite}
+  .skel.card-skel{height:86px;border-radius:var(--radius)}
+  @keyframes pulse{50%{opacity:.3}}
+  @media (prefers-reduced-motion:reduce){.skel{animation:none}}
+
+  /* Modal */
+  .overlay{
+    position:fixed;inset:0;background:rgba(15,15,15,.45);display:none;
+    align-items:flex-start;justify-content:center;padding:24px 16px;overflow-y:auto;z-index:50;
+  }
+  .overlay.show{display:flex}
+  .modal{
+    background:var(--surface);border-radius:12px;box-shadow:0 16px 48px rgba(0,0,0,.25);
+    width:100%;max-width:520px;padding:24px;margin:auto 0;
+  }
+  .modal h2{margin:0 0 18px;font-size:19px;font-weight:700}
+  .field{margin-bottom:14px}
+  .field label{display:block;font-size:13px;font-weight:600;color:var(--text-2);margin-bottom:6px}
+  .field input,.field select,.field textarea{
+    width:100%;min-height:40px;padding:9px 12px;border:1px solid var(--border);
+    border-radius:6px;background:var(--surface);
+  }
+  .field textarea{min-height:84px;resize:vertical}
+  .field-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .form-error{display:none;background:var(--red-soft);color:var(--red);border-radius:6px;padding:9px 12px;font-size:13.5px;margin-bottom:14px}
+  .form-error.show{display:block}
+  .modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}
+
+  .toast{
+    position:fixed;left:50%;bottom:calc(24px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    transform:translate(-50%,16px);background:#2f2e2b;color:#fff;border-radius:8px;
+    padding:11px 18px;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.25);
+    opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:60;
+    max-width:min(92vw,480px);text-align:center;
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  .toast.error{background:#8f2b26}
+
+  @media (max-width:1020px){
+    .board,.loading-board{grid-template-columns:repeat(2,minmax(0,1fr))}
+  }
+  @media (max-width:640px){
+    .wrap{padding:20px 14px 40px}
+    h1{font-size:25px}
+    .board,.loading-board{grid-template-columns:minmax(0,1fr)}
+    .column{min-height:0}
+    .stats{margin-left:0}
+    .search{max-width:none}
+    .field-row{grid-template-columns:1fr}
+    .top-actions{margin-left:0;width:100%}
+    .top-actions .btn{flex:1;justify-content:center;min-height:42px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1><span class="board-icon" aria-hidden="true">🗂️</span>團隊任務看板</h1>
+      <p class="subtitle">拖拉卡片或用卡片上的選單改狀態，變更會同步到團隊資料表。</p>
+    </div>
+    <div class="top-actions">
+      <button class="btn" id="refreshBtn" type="button">↻ 重新整理</button>
+      <button class="btn primary" id="addBtn" type="button">＋ 新增任務</button>
+    </div>
+  </header>
+
+  <div class="toolbar">
+    <div class="search">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>
+      <input id="searchInput" type="search" placeholder="搜尋任務、說明或負責人…" aria-label="搜尋任務" />
+    </div>
+    <select id="ownerFilter" aria-label="依負責人篩選">
+      <option value="">全部負責人</option>
+    </select>
+    <div class="stats" id="stats" aria-live="polite"></div>
+    <div class="sync-line">
+      <span class="dot-live" id="liveDot"></span>
+      <span id="syncText">載入中…</span>
+    </div>
+  </div>
+
+  <div class="banner" id="errorBanner" role="alert">
+    <span id="errorText"></span>
+    <button class="btn" id="retryBtn" type="button">重試</button>
+  </div>
+
+  <main id="boardArea" aria-live="polite"></main>
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <h2 id="modalTitle">新增任務</h2>
+    <div class="form-error" id="formError"></div>
+    <form id="taskForm">
+      <div class="field">
+        <label for="fTitle">任務名稱 *</label>
+        <input id="fTitle" type="text" maxlength="200" placeholder="例如：整理本週資料" autocomplete="off" />
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="fOwner">負責人</label>
+          <input id="fOwner" type="text" maxlength="50" placeholder="例如：哲輝" autocomplete="off" list="ownerList" />
+          <datalist id="ownerList"></datalist>
+        </div>
+        <div class="field">
+          <label for="fDue">期限</label>
+          <input id="fDue" type="date" />
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="fStatus">狀態</label>
+          <select id="fStatus"></select>
+        </div>
+        <div class="field">
+          <label for="fPriority">優先級</label>
+          <select id="fPriority">
+            <option value="高">高</option>
+            <option value="中" selected>中</option>
+            <option value="低">低</option>
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label for="fDesc">說明</label>
+        <textarea id="fDesc" maxlength="2000" placeholder="補充任務內容、連結或注意事項…"></textarea>
+      </div>
+      <div class="modal-actions">
+        <button class="btn" type="button" id="cancelBtn">取消</button>
+        <button class="btn primary" type="submit" id="saveBtn">新增任務</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function(){
+  "use strict";
+
+  var API_URL = "https://script.google.com/macros/s/AKfycbzWKnLZ2XKHDEe73Ay7RyDI2lqjE9JmHKcphTgAUnPo2a6z71nLkCawUiWDZVM8uBXD/exec";
+  var STATUSES = ["待處理","進行中","待確認","已完成"];
+  var STATUS_COLORS = {"待處理":"#9b9a97","進行中":"#2383e2","待確認":"#cb912f","已完成":"#0f7b6c"};
+  var AVATAR_COLORS = ["#2383e2","#0f7b6c","#6940a5","#cb912f","#e03e3e","#d9730d","#4b7d8f","#ad1a72"];
+  var AUTO_REFRESH_MS = 60000;
+
+  var tasks = [];
+  var loaded = false;
+  var busyIds = {};
+  var editingId = null;
+  var dragId = null;
+  var toastTimer = null;
+  var refreshing = false;
+
+  var boardArea = document.getElementById("boardArea");
+  var searchInput = document.getElementById("searchInput");
+  var ownerFilter = document.getElementById("ownerFilter");
+  var statsEl = document.getElementById("stats");
+  var syncText = document.getElementById("syncText");
+  var liveDot = document.getElementById("liveDot");
+  var errorBanner = document.getElementById("errorBanner");
+  var errorText = document.getElementById("errorText");
+  var refreshBtn = document.getElementById("refreshBtn");
+  var overlay = document.getElementById("overlay");
+  var form = document.getElementById("taskForm");
+  var formError = document.getElementById("formError");
+  var saveBtn = document.getElementById("saveBtn");
+  var modalTitle = document.getElementById("modalTitle");
+  var toastEl = document.getElementById("toast");
+  var fStatus = document.getElementById("fStatus");
+
+  STATUSES.forEach(function(s){
+    var o = document.createElement("option");
+    o.value = s; o.textContent = s;
+    fStatus.appendChild(o);
+  });
+
+  /* ---------- helpers ---------- */
+  function el(tag, cls, text){
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  function str(v){ return v == null ? "" : String(v); }
+  function todayStr(){
+    var d = new Date();
+    return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0");
+  }
+  function dueDateStr(v){
+    var s = str(v).trim();
+    if (!s) return "";
+    var m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (m) return m[1]+"-"+m[2]+"-"+m[3];
+    var d = new Date(s);
+    if (isNaN(d)) return "";
+    return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0");
+  }
+  function dueLabel(ds){
+    var p = ds.split("-");
+    return Number(p[1]) + "/" + Number(p[2]);
+  }
+  function isOverdue(t){
+    var ds = dueDateStr(t.due_date);
+    return ds && ds < todayStr() && t.status !== "已完成";
+  }
+  function avatarColor(name){
+    var h = 0;
+    for (var i=0;i<name.length;i++) h = (h*31 + name.charCodeAt(i)) >>> 0;
+    return AVATAR_COLORS[h % AVATAR_COLORS.length];
+  }
+  function toast(msg, isError){
+    toastEl.textContent = msg;
+    toastEl.className = "toast show" + (isError ? " error" : "");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ toastEl.className = "toast"; }, 3200);
+  }
+  function setSync(ok, msg){
+    liveDot.className = "dot-live" + (ok ? "" : " err");
+    syncText.textContent = msg;
+  }
+  function nowTime(){
+    var d = new Date();
+    return String(d.getHours()).padStart(2,"0") + ":" + String(d.getMinutes()).padStart(2,"0") + ":" + String(d.getSeconds()).padStart(2,"0");
+  }
+
+  /* ---------- API ---------- */
+  function apiGet(){
+    return fetch(API_URL + "?action=list&t=" + Date.now(), { method:"GET" })
+      .then(function(r){
+        if (!r.ok) throw new Error("伺服器回應 " + r.status);
+        return r.json();
+      })
+      .then(function(data){
+        if (!data || data.ok !== true) throw new Error((data && data.error) || "讀取失敗");
+        return data;
+      });
+  }
+  function apiPost(payload){
+    return fetch(API_URL, {
+      method:"POST",
+      headers:{ "Content-Type":"text/plain;charset=utf-8" },
+      body: JSON.stringify(payload)
+    })
+      .then(function(r){
+        if (!r.ok) throw new Error("伺服器回應 " + r.status);
+        return r.json();
+      })
+      .then(function(data){
+        if (!data || data.ok !== true) throw new Error((data && data.error) || "儲存失敗");
+        return data;
+      });
+  }
+
+  function normalize(list){
+    return (Array.isArray(list) ? list : []).map(function(t){
+      return {
+        id: str(t.id),
+        title: str(t.title),
+        owner: str(t.owner),
+        status: STATUSES.indexOf(str(t.status)) >= 0 ? str(t.status) : "待處理",
+        priority: ["高","中","低"].indexOf(str(t.priority)) >= 0 ? str(t.priority) : "中",
+        due_date: dueDateStr(t.due_date),
+        description: str(t.description),
+        sort_order: Number(t.sort_order) || 0,
+        created_at: str(t.created_at),
+        updated_at: str(t.updated_at)
+      };
+    });
+  }
+
+  function load(opts){
+    opts = opts || {};
+    if (refreshing) return Promise.resolve();
+    refreshing = true;
+    if (!opts.silent){
+      refreshBtn.disabled = true;
+      refreshBtn.textContent = "";
+      var sp = el("span","spin"); sp.setAttribute("aria-hidden","true");
+      refreshBtn.appendChild(sp);
+      refreshBtn.appendChild(document.createTextNode(" 載入中"));
+      if (!loaded) renderSkeleton();
+      setSync(true, "正在同步任務…");
+    }
+    return apiGet()
+      .then(function(data){
+        tasks = normalize(data.tasks);
+        loaded = true;
+        errorBanner.classList.remove("show");
+        render();
+        setSync(true, "最後同步 " + nowTime() + "・每 60 秒自動重新整理");
+        if (opts.announce) toast("已重新整理，共 " + tasks.length + " 個任務");
+      })
+      .catch(function(err){
+        setSync(false, "同步失敗" + (loaded ? "，目前顯示上次的資料" : ""));
+        if (!loaded){
+          errorText.textContent = "無法讀取任務資料：" + err.message + "。請確認網路後重試。";
+          errorBanner.classList.add("show");
+          renderEmptyBoard();
+        } else if (!opts.silent){
+          toast("重新整理失敗：" + err.message, true);
+        }
+      })
+      .then(function(){
+        refreshing = false;
+        refreshBtn.disabled = false;
+        refreshBtn.textContent = "↻ 重新整理";
+      });
+  }
+
+  /* ---------- rendering ---------- */
+  function renderSkeleton(){
+    boardArea.textContent = "";
+    var wrap = el("div","loading-board");
+    STATUSES.forEach(function(){
+      var c = el("div","skel-col");
+      c.appendChild(el("div","skel"));
+      c.appendChild(el("div","skel card-skel"));
+      c.appendChild(el("div","skel card-skel"));
+      wrap.appendChild(c);
+    });
+    boardArea.appendChild(wrap);
+  }
+  function renderEmptyBoard(){
+    boardArea.textContent = "";
+    var wrap = el("div","board");
+    STATUSES.forEach(function(s){ wrap.appendChild(buildColumn(s, [])); });
+    boardArea.appendChild(wrap);
+    renderStats();
+  }
+
+  function filteredTasks(){
+    var q = searchInput.value.trim().toLowerCase();
+    var owner = ownerFilter.value;
+    return tasks.filter(function(t){
+      if (owner && t.owner !== owner) return false;
+      if (!q) return true;
+      return (t.title + " " + t.description + " " + t.owner).toLowerCase().indexOf(q) >= 0;
+    });
+  }
+
+  function render(){
+    renderOwnerOptions();
+    renderStats();
+    var list = filteredTasks();
+    boardArea.textContent = "";
+    var wrap = el("div","board");
+    STATUSES.forEach(function(s){
+      var colTasks = list.filter(function(t){ return t.status === s; })
+        .sort(function(a,b){
+          if (a.sort_order !== b.sort_order) return a.sort_order - b.sort_order;
+          return a.created_at < b.created_at ? -1 : 1;
+        });
+      wrap.appendChild(buildColumn(s, colTasks));
+    });
+    boardArea.appendChild(wrap);
+  }
+
+  function renderOwnerOptions(){
+    var owners = [];
+    tasks.forEach(function(t){
+      if (t.owner && owners.indexOf(t.owner) < 0) owners.push(t.owner);
+    });
+    owners.sort();
+    var current = ownerFilter.value;
+    ownerFilter.textContent = "";
+    var all = el("option", null, "全部負責人"); all.value = "";
+    ownerFilter.appendChild(all);
+    owners.forEach(function(o){
+      var opt = el("option", null, o); opt.value = o;
+      ownerFilter.appendChild(opt);
+    });
+    ownerFilter.value = owners.indexOf(current) >= 0 ? current : "";
+
+    var dl = document.getElementById("ownerList");
+    dl.textContent = "";
+    owners.forEach(function(o){
+      var opt = document.createElement("option"); opt.value = o;
+      dl.appendChild(opt);
+    });
+  }
+
+  function renderStats(){
+    statsEl.textContent = "";
+    var done = tasks.filter(function(t){ return t.status === "已完成"; }).length;
+    var overdue = tasks.filter(isOverdue).length;
+    function stat(label, n, cls){
+      var s = el("span", cls || null);
+      s.appendChild(document.createTextNode(label + " "));
+      s.appendChild(el("b", null, String(n)));
+      return s;
+    }
+    statsEl.appendChild(stat("全部", tasks.length));
+    statsEl.appendChild(stat("已完成", done));
+    if (overdue > 0) statsEl.appendChild(stat("逾期", overdue, "overdue-stat"));
+  }
+
+  function buildColumn(status, colTasks){
+    var col = el("section","column");
+    col.dataset.status = status;
+
+    var head = el("div","col-head");
+    var dot = el("span","col-dot");
+    dot.style.background = STATUS_COLORS[status];
+    head.appendChild(dot);
+    head.appendChild(el("span","col-title",status));
+    head.appendChild(el("span","col-count",String(colTasks.length)));
+    var add = el("button","col-add","＋");
+    add.type = "button";
+    add.title = "在「" + status + "」新增任務";
+    add.setAttribute("aria-label","在「" + status + "」新增任務");
+    add.addEventListener("click", function(){ openModal(null, status); });
+    head.appendChild(add);
+    col.appendChild(head);
+
+    var cards = el("div","cards");
+    if (colTasks.length === 0){
+      var searching = searchInput.value.trim() || ownerFilter.value;
+      cards.appendChild(el("div","col-empty", searching ? "沒有符合的任務" : "尚無任務，點 ＋ 新增"));
+    } else {
+      colTasks.forEach(function(t){ cards.appendChild(buildCard(t)); });
+    }
+    col.appendChild(cards);
+
+    col.addEventListener("dragover", function(e){
+      if (!dragId) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "move";
+      col.classList.add("drag-over");
+    });
+    col.addEventListener("dragleave", function(e){
+      if (!col.contains(e.relatedTarget)) col.classList.remove("drag-over");
+    });
+    col.addEventListener("drop", function(e){
+      e.preventDefault();
+      col.classList.remove("drag-over");
+      var id = dragId || e.dataTransfer.getData("text/plain");
+      dragId = null;
+      if (id) changeStatus(id, status);
+    });
+    return col;
+  }
+
+  function buildCard(t){
+    var card = el("article","card" + (busyIds[t.id] ? " busy" : ""));
+    card.draggable = true;
+    card.dataset.id = t.id;
+
+    card.appendChild(el("div","card-title", t.title || "（未命名任務）"));
+    if (t.description) card.appendChild(el("div","card-desc", t.description));
+
+    var tags = el("div","tags");
+    var pCls = t.priority === "高" ? "p-high" : (t.priority === "低" ? "p-low" : "p-mid");
+    tags.appendChild(el("span","tag " + pCls, t.priority + "優先"));
+    if (t.due_date){
+      var today = todayStr();
+      var dueCls = "tag due";
+      var dueText = "期限 " + dueLabel(t.due_date);
+      if (t.status !== "已完成" && t.due_date < today){ dueCls += " overdue"; dueText += "・已逾期"; }
+      else if (t.status !== "已完成" && t.due_date === today){ dueCls += " today"; dueText += "・今天"; }
+      tags.appendChild(el("span", dueCls, dueText));
+    }
+    if (t.owner){
+      var owner = el("span","owner");
+      var av = el("span","avatar", t.owner.charAt(0));
+      av.style.background = avatarColor(t.owner);
+      owner.appendChild(av);
+      owner.appendChild(document.createTextNode(t.owner));
+      tags.appendChild(owner);
+    }
+    card.appendChild(tags);
+
+    var foot = el("div","card-foot");
+    var sel = el("select","status-select");
+    sel.setAttribute("aria-label","更改「" + t.title + "」的狀態");
+    STATUSES.forEach(function(s){
+      var o = el("option", null, s); o.value = s;
+      if (s === t.status) o.selected = true;
+      sel.appendChild(o);
+    });
+    sel.addEventListener("change", function(){ changeStatus(t.id, sel.value); });
+    foot.appendChild(sel);
+
+    var edit = el("button","edit-btn","編輯");
+    edit.type = "button";
+    edit.addEventListener("click", function(){ openModal(t, t.status); });
+    foot.appendChild(edit);
+    card.appendChild(foot);
+
+    card.addEventListener("dragstart", function(e){
+      dragId = t.id;
+      card.classList.add("dragging");
+      e.dataTransfer.effectAllowed = "move";
+      try { e.dataTransfer.setData("text/plain", t.id); } catch(_){}
+    });
+    card.addEventListener("dragend", function(){
+      dragId = null;
+      card.classList.remove("dragging");
+      document.querySelectorAll(".column.drag-over").forEach(function(c){ c.classList.remove("drag-over"); });
+    });
+    return card;
+  }
+
+  /* ---------- actions ---------- */
+  function changeStatus(id, status){
+    var task = null;
+    tasks.forEach(function(t){ if (t.id === id) task = t; });
+    if (!task || task.status === status) { render(); return; }
+    var prev = task.status;
+    task.status = status;
+    busyIds[id] = true;
+    render();
+    apiPost({ action:"updateStatus", id:id, status:status })
+      .then(function(data){
+        if (Array.isArray(data.tasks)) tasks = normalize(data.tasks);
+        delete busyIds[id];
+        render();
+        setSync(true, "最後同步 " + nowTime() + "・每 60 秒自動重新整理");
+        toast("「" + task.title + "」已移到「" + status + "」");
+      })
+      .catch(function(err){
+        task.status = prev;
+        delete busyIds[id];
+        render();
+        toast("改狀態失敗，已還原：" + err.message, true);
+      });
+  }
+
+  function openModal(task, presetStatus){
+    editingId = task ? task.id : null;
+    modalTitle.textContent = task ? "編輯任務" : "新增任務";
+    saveBtn.textContent = task ? "儲存變更" : "新增任務";
+    formError.classList.remove("show");
+    document.getElementById("fTitle").value = task ? task.title : "";
+    document.getElementById("fOwner").value = task ? task.owner : "";
+    document.getElementById("fDue").value = task ? task.due_date : "";
+    document.getElementById("fDesc").value = task ? task.description : "";
+    fStatus.value = task ? task.status : (presetStatus || "待處理");
+    document.getElementById("fPriority").value = task ? task.priority : "中";
+    overlay.classList.add("show");
+    setTimeout(function(){ document.getElementById("fTitle").focus(); }, 30);
+  }
+  function closeModal(){
+    overlay.classList.remove("show");
+    editingId = null;
+  }
+
+  form.addEventListener("submit", function(e){
+    e.preventDefault();
+    var title = document.getElementById("fTitle").value.trim();
+    if (!title){
+      formError.textContent = "請先填寫任務名稱。";
+      formError.classList.add("show");
+      document.getElementById("fTitle").focus();
+      return;
+    }
+    var payloadTask = {
+      title: title,
+      owner: document.getElementById("fOwner").value.trim(),
+      status: fStatus.value,
+      priority: document.getElementById("fPriority").value,
+      due_date: document.getElementById("fDue").value,
+      description: document.getElementById("fDesc").value.trim()
+    };
+    var isEdit = !!editingId;
+    var request = isEdit
+      ? { action:"updateTask", id:editingId, task:payloadTask }
+      : { action:"create", task:payloadTask };
+
+    saveBtn.disabled = true;
+    saveBtn.textContent = "儲存中…";
+    formError.classList.remove("show");
+
+    apiPost(request)
+      .then(function(data){
+        if (Array.isArray(data.tasks)) tasks = normalize(data.tasks);
+        loaded = true;
+        closeModal();
+        render();
+        setSync(true, "最後同步 " + nowTime() + "・每 60 秒自動重新整理");
+        toast(isEdit ? "任務已更新" : "任務已新增到「" + payloadTask.status + "」");
+        if (!Array.isArray(data.tasks)) load({ silent:true });
+      })
+      .catch(function(err){
+        formError.textContent = "儲存失敗：" + err.message + "。請稍後再試，表單內容還在。";
+        formError.classList.add("show");
+      })
+      .then(function(){
+        saveBtn.disabled = false;
+        saveBtn.textContent = editingId ? "儲存變更" : "新增任務";
+      });
+  });
+
+  /* ---------- wiring ---------- */
+  document.getElementById("addBtn").addEventListener("click", function(){ openModal(null, "待處理"); });
+  document.getElementById("cancelBtn").addEventListener("click", closeModal);
+  overlay.addEventListener("click", function(e){ if (e.target === overlay) closeModal(); });
+  document.addEventListener("keydown", function(e){
+    if (e.key === "Escape" && overlay.classList.contains("show")) closeModal();
+  });
+  refreshBtn.addEventListener("click", function(){ load({ announce:true }); });
+  document.getElementById("retryBtn").addEventListener("click", function(){ load(); });
+  searchInput.addEventListener("input", render);
+  ownerFilter.addEventListener("change", render);
+
+  setInterval(function(){
+    if (document.hidden || overlay.classList.contains("show") || dragId) return;
+    load({ silent:true });
+  }, AUTO_REFRESH_MS);
+
+  load();
+})();
+</script>
+</body>
+</html>
